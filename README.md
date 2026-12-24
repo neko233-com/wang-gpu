@@ -52,10 +52,11 @@ if (gpu.Valid(h)) {
 gpu.Close(h);
 ```
 
-Full surface: `Backend`, `SupportsGlsl`, `Offscreen`, `Open`, `Valid`,
-`DeviceName`, `Begin`, `Quad`, `Triangle`, `Line`, `Clip`, `Region`, `Blit`,
-`End`, `Present`, `ReadBgra`, `FreePixels`, `Capture`, `Png`, `Label`, `Empty`,
-`DisposeImage`, `Poll`, `Close`, `Pixel`.
+Full surface: `Backend`, `SupportsGlsl`, `Offscreen`, `Open`,
+`SurfaceFromLayer`, `SurfaceFromHwnd`, `Surface`, `HasSurface`, `Layer`, `Window`,
+`Resize`, `Valid`, `DeviceName`, `Begin`, `Quad`, `Triangle`, `Line`, `Clip`,
+`Region`, `Blit`, `End`, `Present`, `ReadBgra`, `FreePixels`, `Capture`, `Png`,
+`Label`, `Empty`, `DisposeImage`, `Poll`, `Close`, `Pixel`.
 
 ## Contract
 
@@ -73,6 +74,8 @@ Full surface: `Backend`, `SupportsGlsl`, `Offscreen`, `Open`, `Valid`,
 ```sh
 wang test tests/ --native                      # 4 tests: backend, no-fallback, draw+readback, capture
 wang run examples/offscreen_demo.wang          # writes build/offscreen_demo.bmp
+wang run examples/surface_demo.wang            # attaches to a caller-owned layer/HWND,
+                                               # renders, reads pixels back, resizes
 wang build . --target windows --mode lib -o build/win-check
 ```
 

@@ -1006,6 +1006,20 @@ fn capture(file:string)->bool{
     return ok;
 }
 
+pub fn resize(w:int64,h:int64){
+    if(!self.valid() || self.closed || w<=0 || h<=0){return;}
+    if(Ptr.IsNull(self.swap)){return;}
+    if(w==self.width && h==self.height){return;}
+    d_rel(self.bb0);self.bb0=Ptr.Null();
+    d_rel(self.bb1);self.bb1=Ptr.Null();
+    let hr=Ptr.CallI32(d_vt(self.swap,13),self.swap,2,w,h,87,0);
+    if(hr==0){
+        self.width=w;self.height=h;self.changed=true;
+        self.d_bind_backbuffers();
+        self.d_recreate_offtex();
+    }
+}
+
 fn poll(){
     if(!self.valid() || Ptr.IsNull(self.win)){return;}
     self.code=0;self.wheel=0;self.input="";
@@ -1155,6 +1169,21 @@ pub fn new_offscreen(w:int64,h:int64)->Dx12Host{
     if(!win.d_init_gpu(false)){win.closed=true;}
     return win;
 }
+
+// Attach to an HWND the caller already owns (UI toolkit / host window). wang-gpu
+// creates the DXGI swap chain for that HWND but never creates, shows or owns the
+// window itself.
+pub fn surface_from_hwnd(hwnd:ptr,w:int64,h:int64)->Dx12Host{
+    var win=d_empty_host(w,h);
+    if(os.platform()!="windows" || w<=0 || h<=0 || Ptr.IsNull(hwnd)){return win;}
+    win.win=hwnd;
+    if(!win.d_init_gpu(true)){win.closed=true;}
+    return win;
+}
+
+pub fn has_surface(win:Dx12Host)->bool{return !Ptr.IsNull(win.swap);}
+
+pub fn win_of(win:Dx12Host)->ptr{return win.win;}
 
 pub fn open(title:string,w:int64,h:int64)->Dx12Host{
     var win=d_empty_host(w,h);

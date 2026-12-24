@@ -16,18 +16,28 @@ Copied, not yet deleted from `wang-gui`. Both were already standalone (only
 
 ## Remaining steps
 
-1. **Add a `Surface` entry point.** `Open` currently creates the window; a toolkit
-   needs `SurfaceFromLayer(ptr)` / `SurfaceFromHwnd(ptr)` plus a resize call.
-   Until this exists, `wang-gui` cannot consume the library without giving up
-   window ownership.
-2. **Switch `wang-gui` to consume it.** Delete `src/metal_host.wang` and
-   `src/dx12_host.wang`, import `wang-gpu`, keep a thin `surface_*.wang` that owns
-   `CAMetalLayer` / `HWND` lifetime and forwards resize.
+1. ~~**Add a `Surface` entry point.**~~ **Done.** `SurfaceFromLayer(layer, w, h)` /
+   `SurfaceFromHwnd(hwnd, w, h)` / `Surface(handle, w, h)` attach to a caller-owned
+   `CAMetalLayer` / `HWND`; `HasSurface` reports the attach result, `Layer` / `Window`
+   hand the handle back, `Resize(h, w, h)` retargets the drawable and the offscreen
+   snapshot. Proven end to end by `examples/surface_demo.wang` (Metal on Apple M4:
+   quad pixel `59,130,246` = `0x3B82F6`, after `Resize` to 320x240 the red quad reads
+   `239,68,68` = `0xEF4444`).
+2. **Switch `wang-gui` to consume it.** Not a delete-and-import: `wang-gui/src/windows.wang`
+   (2469 lines) is a **GL immediate-mode** host (`glBegin`/`glVertex2i`/`glColor3ub`
+   function pointers, `NSOpenGLView` on macOS, wgl on Windows, GDI/CoreText DC text
+   uploads), not the Metal/DX12 host that moved here. Switching it means rewriting the
+   draw path onto this library's retained quad/triangle/line/clip/region/blit calls:
+   - `host_open` → toolkit keeps its window, calls `SurfaceFromLayer`/`SurfaceFromHwnd`;
+   - `begin_frame`/`present` → `Begin`/`End` (+`Poll` only if the toolkit still wants
+     wang-gpu's own event pump; a toolkit should keep its own);
+   - `quad`/`triangle`/`line`/`clip` → same names here, one struct field swap;
+   - `image`/text upload → `Png`/`Label` instead of DC + `glTexImage2D`;
+   - resize → `Resize`.
    Acceptance line: the existing GUI demo screenshots must match pixel-for-pixel.
 3. **Switch `tests/`.** `wang-gui/tests/metal_host.test.wang` and
    `dx12_host.test.wang` move to importing `wang-gpu`.
 4. **Verify DX12 on real Windows hardware** and record the result in the README.
-   Until then Windows is "compiles, unverified".
 5. **Pin by commit sha.** Consumers that depend on this repo (`wang-gui`,
    `vbuilder`, `BlackEngine` when it is ready) pin a full commit sha, not a branch.
 6. **Add the direction check to CI.** Fail the build if anything under `src/`

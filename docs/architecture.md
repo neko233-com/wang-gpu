@@ -54,10 +54,10 @@ Because `CAMetalLayer` lifetimes and `WM_SIZE` are toolkit business, the split i
 | device, queue, pipelines, textures, draw encoding, present | wang-gpu |
 | offscreen targets, readback, capture | wang-gpu |
 
-The next step on this contract is a `Surface` entry point that takes a
-caller-provided layer/HWND instead of creating a window; today `Open` is the only
-windowed path, which is why the toolkit switch-over is still pending
-(`docs/migration.md`).
+The `Surface` entry point takes a caller-provided layer/HWND instead of creating a
+window: `SurfaceFromLayer` (macOS), `SurfaceFromHwnd` (Windows), `Surface` (platform
+-native), plus `HasSurface`, `Layer`/`Window` and `Resize`. A toolkit keeps its own
+window and event loop and only renders through this library.
 
 ## Pixel path
 

@@ -296,6 +296,42 @@ pub fn new_offscreen(w:int64,h:int64)->MetalHost{
     return win;
 }
 
+// Attach to a CAMetalLayer the caller already owns (UI toolkit / host window).
+// wang-gpu acquires the device and pipelines but never creates or owns a window:
+// the layer's lifecycle, size and event handling stay with the caller.
+pub fn surface_from_layer(layer:ptr,w:int64,h:int64)->MetalHost{
+    var win=m_empty_host(w,h);
+    if(os.platform()!="macos" || w<=0 || h<=0 || Ptr.IsNull(layer)){return win;}
+    if(!m_gpu_init(win)){win.closed=true;return win;}
+    let pool=m_pool_push();
+    Ptr.CallVoid(m_msg(),layer,m_sel("setDevice:"),win.device);
+    Ptr.CallVoid(m_msg(),layer,m_sel("setPixelFormat:"),80);
+    Ptr.CallVoid(m_msg(),layer,m_sel("setFramebufferOnly:"),0);
+    Ptr.CallVoid(m_msg(),layer,m_sel("setDrawableSize:"),w as float64,h as float64);
+    m_pool_pop(pool);
+    win.layer=layer;
+    return win;
+}
+
+// Resize the render target and the attached layer drawable. No window work: the
+// caller resized its own window and tells the surface the new client size.
+pub fn resize(win:MetalHost,w:int64,h:int64){
+    if(!valid(win) || win.closed || w<=0 || h<=0){return;}
+    if(w==win.width && h==win.height){return;}
+    if(!Ptr.IsNull(win.offTex)){Ptr.CallVoid(m_msg(),win.offTex,m_sel("release"));}
+    win.width=w;win.height=h;win.changed=true;
+    win.offTex=m_make_offscreen(win.device,w,h);
+    if(!Ptr.IsNull(win.layer)){
+        let pool=m_pool_push();
+        Ptr.CallVoid(m_msg(),win.layer,m_sel("setDrawableSize:"),w as float64,h as float64);
+        m_pool_pop(pool);
+    }
+}
+
+pub fn has_surface(win:MetalHost)->bool{return !Ptr.IsNull(win.layer);}
+
+pub fn layer_of(win:MetalHost)->ptr{return win.layer;}
+
 pub fn open(title:string,w:int64,h:int64)->MetalHost{
     var win=m_empty_host(w,h);
     if(os.platform()!="macos" || w<=0 || h<=0){return win;}

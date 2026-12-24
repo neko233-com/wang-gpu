@@ -59,6 +59,52 @@ pub fn Open(title: string, w: int64, h: int64) -> Host {
     return new Host{mac: false, m: mt.new_offscreen(0, 0), d: dx.open(title, w, h)};
 }
 
+// Attach to a surface the caller already owns: a CAMetalLayer on macOS, an HWND on
+// Windows. This is the entry a UI toolkit uses — wang-gpu never creates, shows or
+// resizes the window, it only renders into it and presents.
+pub fn SurfaceFromLayer(layer: ptr, w: int64, h: int64) -> Host {
+    if (os.platform() == "macos") {
+        return new Host{mac: true, m: mt.surface_from_layer(layer, w, h), d: dx.new_offscreen(0, 0)};
+    }
+    return new Host{mac: false, m: mt.new_offscreen(0, 0), d: dx.new_offscreen(0, 0)};
+}
+
+pub fn SurfaceFromHwnd(hwnd: ptr, w: int64, h: int64) -> Host {
+    if (os.platform() == "windows") {
+        return new Host{mac: false, m: mt.new_offscreen(0, 0), d: dx.surface_from_hwnd(hwnd, w, h)};
+    }
+    return new Host{mac: true, m: mt.new_offscreen(0, 0), d: dx.new_offscreen(0, 0)};
+}
+
+// Platform-native surface: layer on macOS, hwnd on Windows.
+pub fn Surface(handle: ptr, w: int64, h: int64) -> Host {
+    if (os.platform() == "macos") { return SurfaceFromLayer(handle, w, h); }
+    return SurfaceFromHwnd(handle, w, h);
+}
+
+// The CAMetalLayer a host renders into (macOS). Empty on Windows.
+pub fn Layer(h: Host) -> ptr {
+    if (h.mac) { return mt.layer_of(h.m); }
+    return Ptr.Null();
+}
+
+// The HWND a host presents to (Windows). Empty on macOS.
+pub fn Window(h: Host) -> ptr {
+    if (!h.mac) { return dx.win_of(h.d); }
+    return Ptr.Null();
+}
+
+pub fn HasSurface(h: Host) -> bool {
+    if (h.mac) { return mt.has_surface(h.m); }
+    return dx.has_surface(h.d);
+}
+
+// Tell the surface the caller's client area changed. Window work stays with the caller.
+pub fn Resize(h: Host, w: int64, hh: int64) {
+    if (h.mac) { mt.resize(h.m, w, hh); return; }
+    h.d.resize(w, hh);
+}
+
 pub fn Valid(h: Host) -> bool {
     if (h.mac) { return mt.valid(h.m); }
     return dx.valid(h.d);
