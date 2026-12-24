@@ -1,0 +1,6 @@
+[package]
+name = "wang-gpu"
+version = "0.1.0"
+entry = "src/gpu.wang"
+description = "Native GPU backend for Wang: Metal (macOS arm64) and Direct3D 12 (Windows x64), pure Wang over Ptr FFI."
+license = "MIT"

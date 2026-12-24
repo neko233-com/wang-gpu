@@ -1,0 +1,170 @@
+// wang-gpu — native GPU backend for Wang.
+//
+// Two real hardware backends, both pure Wang over Ptr FFI (no Cgo, no bridge,
+// no plugin, no software fallback):
+//   src/metal.wang  Metal.framework + CAMetalLayer + runtime MSL (macOS arm64)
+//   src/dx12.wang   Direct3D 12 + DXGI swap chain, COM vtable called directly (Windows x64)
+//
+// This facade gives both backends one API surface. Backend selection happens at
+// build time by platform: nothing here can select OpenGL, Vulkan, WebGPU or a
+// software rasterizer at runtime.
+//
+// Ownership contract (do not break it):
+//   * One process, one device. `Offscreen`/`Open` acquire it; nothing else does.
+//   * The window belongs to the caller. `Open` creates a window only for
+//     standalone apps; a UI toolkit must keep owning its window and hand over a
+//     surface instead (see docs/architecture.md).
+//   * Offscreen targets are the only supported path outside a real window; they
+//     are what an editor, a headless render or a CI pixel comparison uses.
+import os;
+import "metal.wang" as mt;
+import "dx12.wang" as dx;
+@version("1")
+
+pub class Host {
+    mac: bool;
+    m: mt.MetalHost;
+    d: dx.Dx12Host;
+}
+
+pub class Image {
+    mac: bool;
+    m: mt.MetalImage;
+    d: dx.Dx12Image;
+}
+
+// "metal" on macOS, "dx12" on Windows. Anything else has no backend.
+pub fn Backend() -> string {
+    if (os.platform() == "macos") { return "metal"; }
+    if (os.platform() == "windows") { return "dx12"; }
+    return "none";
+}
+
+// Both backends are hardware-only; GLSL mesh programs are not accepted anywhere.
+pub fn SupportsGlsl() -> bool { return false; }
+
+// GPU device plus an offscreen render target. No window, no swap chain.
+pub fn Offscreen(w: int64, h: int64) -> Host {
+    if (os.platform() == "macos") {
+        return new Host{mac: true, m: mt.new_offscreen(w, h), d: dx.new_offscreen(0, 0)};
+    }
+    return new Host{mac: false, m: mt.new_offscreen(0, 0), d: dx.new_offscreen(w, h)};
+}
+
+// Standalone window with a swap chain. For apps, not for UI toolkits.
+pub fn Open(title: string, w: int64, h: int64) -> Host {
+    if (os.platform() == "macos") {
+        return new Host{mac: true, m: mt.open(title, w, h), d: dx.new_offscreen(0, 0)};
+    }
+    return new Host{mac: false, m: mt.new_offscreen(0, 0), d: dx.open(title, w, h)};
+}
+
+pub fn Valid(h: Host) -> bool {
+    if (h.mac) { return mt.valid(h.m); }
+    return dx.valid(h.d);
+}
+
+pub fn DeviceName(h: Host) -> string {
+    if (h.mac) { return mt.device_name(h.m); }
+    return dx.device_name(h.d);
+}
+
+pub fn Begin(h: Host, clearRgb: int64) {
+    if (h.mac) { mt.begin(h.m, clearRgb); return; }
+    dx.begin(h.d, clearRgb);
+}
+
+pub fn Quad(h: Host, x: int64, y: int64, w: int64, hh: int64, rgb: int64) {
+    if (h.mac) { mt.quad(h.m, x, y, w, hh, rgb); return; }
+    dx.quad(h.d, x, y, w, hh, rgb);
+}
+
+pub fn Triangle(h: Host, x0: int64, y0: int64, x1: int64, y1: int64, x2: int64, y2: int64, rgb: int64) {
+    if (h.mac) { mt.triangle(h.m, x0, y0, x1, y1, x2, y2, rgb); return; }
+    dx.triangle(h.d, x0, y0, x1, y1, x2, y2, rgb);
+}
+
+pub fn Line(h: Host, x0: int64, y0: int64, x1: int64, y1: int64, thickness: int64, rgb: int64) {
+    if (h.mac) { mt.line(h.m, x0, y0, x1, y1, thickness, rgb); return; }
+    dx.line(h.d, x0, y0, x1, y1, thickness, rgb);
+}
+
+pub fn Clip(h: Host, x: int64, y: int64, w: int64, hh: int64) {
+    if (h.mac) { mt.clip(h.m, x, y, w, hh); return; }
+    dx.clip(h.d, x, y, w, hh);
+}
+
+pub fn Region(h: Host, img: Image, dxx: int64, dyy: int64, dw: int64, dh: int64, u0: float64, v0: float64, u1: float64, v1: float64) {
+    if (h.mac) { mt.region(h.m, img.m, dxx, dyy, dw, dh, u0, v0, u1, v1); return; }
+    dx.region(h.d, img.d, dxx, dyy, dw, dh, u0, v0, u1, v1);
+}
+
+pub fn Blit(h: Host, img: Image, x: int64, y: int64) {
+    if (h.mac) { mt.blit(h.m, img.m, x, y); return; }
+    dx.blit(h.d, img.d, x, y);
+}
+
+pub fn End(h: Host) {
+    if (h.mac) { mt.end(h.m); return; }
+    dx.end(h.d);
+}
+
+pub fn Present(h: Host) {
+    if (h.mac) { mt.present(h.m); return; }
+    dx.present(h.d);
+}
+
+// BGRA, row-major, top-left origin, width * height * 4 bytes. Caller frees.
+pub fn ReadBgra(h: Host) -> ptr {
+    if (h.mac) { return mt.read_bgra(h.m); }
+    return dx.read_bgra(h.d);
+}
+
+pub fn FreePixels(p: ptr) {
+    if (Ptr.IsNull(p)) { return; }
+    mt.free_pixels(p);
+}
+
+pub fn Capture(h: Host, file: string) -> bool {
+    if (h.mac) { return mt.capture(h.m, file); }
+    return dx.capture(h.d, file);
+}
+
+pub fn Png(h: Host, path: string) -> Image {
+    if (h.mac) { return new Image{mac: true, m: mt.png(h.m, path), d: dx.empty_image()}; }
+    return new Image{mac: false, m: mt.empty_image(), d: dx.png(h.d, path)};
+}
+
+pub fn Label(h: Host, s: string, w: int64, fg: int64, bg: int64) -> Image {
+    if (h.mac) { return new Image{mac: true, m: mt.label(h.m, s, w, fg, bg), d: dx.empty_image()}; }
+    return new Image{mac: false, m: mt.empty_image(), d: dx.label(h.d, s, w, fg, bg)};
+}
+
+pub fn Empty(h: Host) -> Image {
+    if (h.mac) { return new Image{mac: true, m: mt.empty_image(), d: dx.empty_image()}; }
+    return new Image{mac: false, m: mt.empty_image(), d: dx.empty_image()};
+}
+
+pub fn DisposeImage(img: Image) {
+    if (img.mac) { mt.dispose_image(img.m); return; }
+    dx.dispose_image(img.d);
+}
+
+pub fn Poll(h: Host) {
+    if (h.mac) { mt.poll(h.m); return; }
+    dx.poll(h.d);
+}
+
+pub fn Close(h: Host) {
+    if (h.mac) { mt.close(h.m); return; }
+    dx.close(h.d);
+}
+
+// Packed 0xRRGGBB of one BGRA pixel at (x, y) in a ReadBgra buffer.
+pub fn Pixel(pixels: ptr, x: int64, y: int64, stride: int64) -> int64 {
+    let o = Ptr.Add(pixels, (y * stride + x) * 4);
+    let b = Ptr.LoadU8(o) as int64;
+    let g = Ptr.LoadU8(Ptr.Add(o, 1)) as int64;
+    let r = Ptr.LoadU8(Ptr.Add(o, 2)) as int64;
+    return (r * 65536) + (g * 256) + b;
+}
