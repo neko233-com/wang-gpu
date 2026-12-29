@@ -23,3 +23,7 @@ wang test tests/ --native
 wang run examples/offscreen_demo.wang
 wang build . --target windows --mode lib -o build/win-check
 ```
+
+## Repository agent skill
+
+- Load [the repository skill](.agents/skills/wang-gpu/SKILL.md) for API routing and validation; preserve the existing rules above.
