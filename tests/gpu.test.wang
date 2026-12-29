@@ -69,7 +69,17 @@ fn offscreen_draw_and_pixel_readback() {
     Assert(!Ptr.IsNull(pixels2));
     gpu.FreePixels(pixels2);
     gpu.DisposeImage(lbl);
+    Assert(Ptr.IsNull(lbl.m.tex));
+    gpu.Resize(h, 48, 32);
+    gpu.Begin(h, 0x306090);
+    gpu.End(h);
+    const resized = gpu.ReadBgra(h);
+    Assert(!Ptr.IsNull(resized));
+    expect_px(resized, 47, 31, 48, 48, 96, 144);
+    gpu.FreePixels(resized);
     gpu.Close(h);
+    Assert(h.m.closed);
+    Assert(Ptr.IsNull(h.m.verts));
 }
 
 @Test
