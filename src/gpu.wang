@@ -19,7 +19,7 @@
 import os;
 import "metal.wang" as mt;
 import "dx12.wang" as dx;
-@version("1")
+@Version("1")
 
 pub class Host {
     mac: bool;
@@ -208,9 +208,9 @@ pub fn Close(h: Host) {
 
 // Packed 0xRRGGBB of one BGRA pixel at (x, y) in a ReadBgra buffer.
 pub fn Pixel(pixels: ptr, x: int64, y: int64, stride: int64) -> int64 {
-    let o = Ptr.Add(pixels, (y * stride + x) * 4);
-    let b = Ptr.LoadU8(o) as int64;
-    let g = Ptr.LoadU8(Ptr.Add(o, 1)) as int64;
-    let r = Ptr.LoadU8(Ptr.Add(o, 2)) as int64;
+    const o = Ptr.Add(pixels, (y * stride + x) * 4);
+    const b = Ptr.LoadU8(o) as int64;
+    const g = Ptr.LoadU8(Ptr.Add(o, 1)) as int64;
+    const r = Ptr.LoadU8(Ptr.Add(o, 2)) as int64;
     return (r * 65536) + (g * 256) + b;
 }

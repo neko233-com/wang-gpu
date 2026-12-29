@@ -3,11 +3,11 @@
 // AOT: wang build examples/offscreen_demo.wang -o build/example
 import os;
 import "../src/gpu.wang" as gpu;
-@version("1")
+@Version("1")
 
 fn main() {
     os.stdio_write("stdout", "backend: " + gpu.Backend() + "\n");
-    let h = gpu.Offscreen(320, 200);
+    const h = gpu.Offscreen(320, 200);
     if (!gpu.Valid(h)) {
         os.stdio_write("stderr", "no GPU backend on this platform\n");
         return;
@@ -18,17 +18,17 @@ fn main() {
     gpu.Quad(h, 20, 20, 120, 80, 0x3B82F6);
     gpu.Triangle(h, 180, 20, 300, 100, 180, 100, 0x22C55E);
     gpu.Line(h, 20, 150, 300, 150, 3, 0xF59E0B);
-    let lbl = gpu.Label(h, "wang-gpu", 160, 0xFFFFFF, 0x14181E);
+    const lbl = gpu.Label(h, "wang-gpu", 160, 0xFFFFFF, 0x14181E);
     gpu.Blit(h, lbl, 20, 160);
     gpu.End(h);
 
-    let pixels = gpu.ReadBgra(h);
+    const pixels = gpu.ReadBgra(h);
     if (!Ptr.IsNull(pixels)) {
-        let p = gpu.Pixel(pixels, 60, 40, 320);
+        const p = gpu.Pixel(pixels, 60, 40, 320);
         os.stdio_write("stdout", "centre pixel: " + ToString(p / 65536) + "," + ToString(p % 65536 / 256) + "," + ToString(p % 256) + "\n");
         gpu.FreePixels(pixels);
     }
-    let ok = gpu.Capture(h, "build/offscreen_demo.bmp");
+    const ok = gpu.Capture(h, "build/offscreen_demo.bmp");
     var note = "false";
     if (ok) { note = "true"; }
     os.stdio_write("stdout", "capture: " + note + "\n");

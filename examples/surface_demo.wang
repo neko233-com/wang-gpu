@@ -3,20 +3,20 @@
 // Run: wang run examples/surface_demo.wang
 import os;
 import "../src/gpu.wang" as gpu;
-@version("1")
+@Version("1")
 
 fn main() {
     os.stdio_write("stdout", "backend: " + gpu.Backend() + "\n");
     // Stand-in for a toolkit window: wang-gpu's own window, used only to hand over a
     // real layer/hwnd. A toolkit passes its own handle here instead.
-    let owner = gpu.Open("wang-gpu surface", 480, 320);
+    const owner = gpu.Open("wang-gpu surface", 480, 320);
     if (!gpu.Valid(owner)) {
         os.stdio_write("stderr", "no GPU backend on this platform\n");
         return;
     }
     var handle = gpu.Layer(owner);
     if (gpu.Backend() == "dx12") { handle = gpu.Window(owner); }
-    let s = gpu.Surface(handle, 480, 320);
+    const s = gpu.Surface(handle, 480, 320);
     os.stdio_write("stdout", "surface attached: " + ToString(gpu.HasSurface(s)) + "\n");
     if (!gpu.HasSurface(s)) {
         os.stdio_write("stderr", "surface attach failed\n");
@@ -28,13 +28,13 @@ fn main() {
     gpu.Quad(s, 40, 40, 200, 120, 0x3B82F6);
     gpu.Triangle(s, 260, 40, 440, 160, 300, 200, 0x22C55E);
     gpu.Line(s, 40, 260, 440, 260, 4, 0xF59E0B);
-    let lbl = gpu.Label(s, "surface", 200, 0xFFFFFF, 0x101418);
+    const lbl = gpu.Label(s, "surface", 200, 0xFFFFFF, 0x101418);
     gpu.Blit(s, lbl, 40, 270);
     gpu.End(s);
 
-    let pixels = gpu.ReadBgra(s);
+    const pixels = gpu.ReadBgra(s);
     if (!Ptr.IsNull(pixels)) {
-        let p = gpu.Pixel(pixels, 100, 80, 480);
+        const p = gpu.Pixel(pixels, 100, 80, 480);
         os.stdio_write("stdout", "quad pixel: " + ToString(p / 65536) + "," + ToString(p % 65536 / 256) + "," + ToString(p % 256) + "\n");
         gpu.FreePixels(pixels);
     }
@@ -44,9 +44,9 @@ fn main() {
     gpu.Begin(s, 0x101418);
     gpu.Quad(s, 10, 10, 100, 100, 0xEF4444);
     gpu.End(s);
-    let px2 = gpu.ReadBgra(s);
+    const px2 = gpu.ReadBgra(s);
     if (!Ptr.IsNull(px2)) {
-        let q = gpu.Pixel(px2, 50, 50, 320);
+        const q = gpu.Pixel(px2, 50, 50, 320);
         os.stdio_write("stdout", "resized pixel: " + ToString(q / 65536) + "," + ToString(q % 65536 / 256) + "," + ToString(q % 256) + "\n");
         gpu.FreePixels(px2);
     }

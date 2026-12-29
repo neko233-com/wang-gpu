@@ -1,12 +1,12 @@
 import os;
 import "../src/gpu.wang" as gpu;
-@version("1")
+@Version("1")
 
 fn expect_px(pixels: ptr, x: int64, y: int64, stride: int64, r: int64, g: int64, b: int64) {
-    let packed = gpu.Pixel(pixels, x, y, stride);
-    let rr = packed / 65536;
-    let gg = packed % 65536 / 256;
-    let bb = packed % 256;
+    const packed = gpu.Pixel(pixels, x, y, stride);
+    const rr = packed / 65536;
+    const gg = packed % 65536 / 256;
+    const bb = packed % 256;
     Assert(rr >= r - 2 && rr <= r + 2);
     Assert(gg >= g - 2 && gg <= g + 2);
     Assert(bb >= b - 2 && bb <= b + 2);
@@ -14,7 +14,7 @@ fn expect_px(pixels: ptr, x: int64, y: int64, stride: int64, r: int64, g: int64,
 
 @Test
 fn backend_is_compile_time_platform_choice() {
-    let name = gpu.Backend();
+    const name = gpu.Backend();
     if (os.platform() == "macos") { AssertEq(name, "metal"); return; }
     if (os.platform() == "windows") { AssertEq(name, "dx12"); return; }
     AssertEq(name, "none");
@@ -24,7 +24,7 @@ fn backend_is_compile_time_platform_choice() {
 fn no_glsl_fallback_anywhere() {
     Assert(!gpu.SupportsGlsl());
     if (os.platform() != "macos" && os.platform() != "windows") {
-        let h = gpu.Offscreen(64, 64);
+        const h = gpu.Offscreen(64, 64);
         Assert(!gpu.Valid(h));
         gpu.Close(h);
     }
@@ -33,7 +33,7 @@ fn no_glsl_fallback_anywhere() {
 @Test
 fn offscreen_draw_and_pixel_readback() {
     if (os.platform() != "macos") { return; }
-    let h = gpu.Offscreen(128, 96);
+    const h = gpu.Offscreen(128, 96);
     Assert(gpu.Valid(h));
     Assert(gpu.DeviceName(h).Len() > 0);
 
@@ -45,7 +45,7 @@ fn offscreen_draw_and_pixel_readback() {
     gpu.Triangle(h, 20, 56, 52, 56, 36, 88, 0x2040FF);
     gpu.End(h);
 
-    let pixels = gpu.ReadBgra(h);
+    const pixels = gpu.ReadBgra(h);
     Assert(!Ptr.IsNull(pixels));
     // background
     expect_px(pixels, 4, 4, 128, 16, 24, 40);
@@ -60,12 +60,12 @@ fn offscreen_draw_and_pixel_readback() {
     gpu.FreePixels(pixels);
 
     // text goes through the same pipeline: CoreText raster -> GPU texture -> blit
-    let lbl = gpu.Label(h, "wang-gpu 标签 ABC", 220, 0xFFFFFF, 0x101828);
+    const lbl = gpu.Label(h, "wang-gpu 标签 ABC", 220, 0xFFFFFF, 0x101828);
     Assert(!Ptr.IsNull(lbl.m.tex));
     AssertEq(lbl.m.w, 220);
     gpu.Region(h, lbl, 0, 64, 64, 24, 0.0, 0.0, 1.0, 1.0);
     gpu.End(h);
-    let pixels2 = gpu.ReadBgra(h);
+    const pixels2 = gpu.ReadBgra(h);
     Assert(!Ptr.IsNull(pixels2));
     gpu.FreePixels(pixels2);
     gpu.DisposeImage(lbl);
@@ -75,11 +75,11 @@ fn offscreen_draw_and_pixel_readback() {
 @Test
 fn capture_writes_a_file() {
     if (os.platform() != "macos") { return; }
-    let h = gpu.Offscreen(32, 24);
+    const h = gpu.Offscreen(32, 24);
     Assert(gpu.Valid(h));
     gpu.Begin(h, 0x204060);
     gpu.End(h);
-    let path = "build/wang-gpu-capture.bmp";
+    const path = "build/wang-gpu-capture.bmp";
     Assert(gpu.Capture(h, path));
     gpu.Poll(h);
     gpu.Close(h);
